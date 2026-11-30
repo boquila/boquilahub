@@ -76,13 +76,13 @@ fn ensure_ffmpeg(deps: &Path) {
     if dest.exists() {
         return;
     }
-    println!("xtask: downloading ffmpeg 9.0 (linux, BtbN gpl-shared) ...");
+    println!("xtask: downloading ffmpeg 9.1 (linux, BtbN gpl-shared) ...");
     let archive = deps.join("ffmpeg.tar.xz");
-    run("curl", &["-L", "-o", str(&archive),
-        "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.0-latest-linux64-gpl-shared-9.0.tar.xz"]);
+    run("curl", &["-fL", "-o", str(&archive),
+        "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.1-latest-linux64-gpl-shared-9.1.tar.xz"]);
     run("tar", &["xf", str(&archive), "-C", str(deps)]);
     let _ = std::fs::remove_file(&archive);
-    rename_into(deps, "ffmpeg-n9.0-latest-linux64-gpl-shared-9.0", FFMPEG_DIR);
+    rename_into(deps, "ffmpeg-n9.1-latest-linux64-gpl-shared-9.1", FFMPEG_DIR);
     assert!(dest.exists(), "ffmpeg setup failed: {} missing", dest.display());
 }
 
