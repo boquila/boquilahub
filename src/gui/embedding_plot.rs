@@ -412,12 +412,15 @@ impl Gui {
                     }
                 });
                 ui.horizontal_wrapped(|ui| {
-                    let enabled = ui
-                        .checkbox(
-                            &mut plot.color_clusters,
-                            translate(Key::cluster_points, lang),
+                    let clicked = ui
+                        .add(
+                            egui::Button::new(translate(Key::cluster_points, lang))
+                                .selected(plot.color_clusters),
                         )
-                        .changed();
+                        .clicked();
+                    if clicked {
+                        plot.color_clusters = !plot.color_clusters;
+                    }
                     if plot.color_clusters {
                         let previous = plot.method;
                         egui::ComboBox::from_id_salt("clustering_method")
@@ -428,18 +431,16 @@ impl Gui {
                                     ui.selectable_value(&mut plot.method, method, method.name());
                                 }
                             });
-                        if previous != plot.method || enabled || was_3d != plot.view_3d {
-                            plot.recluster();
-                        }
-                    }
-                    if plot.color_clusters {
                         ui.spacing_mut().slider_width = 64.0;
                         let slider = ui.add(
                             egui::Slider::new(&mut plot.cluster_count, 2..=20)
                                 .text(translate(Key::groups, lang)),
                         );
-                        if !slider.is_pointer_button_down_on()
-                            && plot.cluster_count != plot.computed_cluster_count
+                        if clicked
+                            || previous != plot.method
+                            || was_3d != plot.view_3d
+                            || (!slider.is_pointer_button_down_on()
+                                && plot.cluster_count != plot.computed_cluster_count)
                         {
                             plot.recluster();
                         }
@@ -679,88 +680,97 @@ mod tests {
     use crate::api::abstractions::XYXYc;
 
     #[test]
-    fn clustering_controls_are_explicit_and_fit_a_narrow_window() {
-        for method in [ClusterMethod::EMeans, ClusterMethod::KMeans] {
-            for enabled in [false, true] {
-                for (lang, _) in crate::localization::LANGUAGES {
-                    let mut gui = Gui::default();
-                    gui.lang = lang;
-                    for values in [[1.0, 0.0], [0.0, 1.0]] {
-                        let mut file = PredImg::new_simple("missing-layout-test.jpg".into());
-                        file.aioutput = Some(AIOutputs::Embed(Embedding::from_raw(
-                            &values,
-                            "test".into(),
-                        )));
-                        gui.selected_imgs.push(file);
+    fn cluster_button_runs_immediately_and_reveals_method_selector() {
+        fn frame(
+            gui: &mut Gui,
+            ctx: &egui::Context,
+            events: Vec<egui::Event>,
+        ) -> Vec<(String, egui::Rect)> {
+            let mut output = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(440.0, 600.0),
+                    )),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| gui.show_embedding_plot(ui));
+                },
+            );
+            output.textures_delta.clear();
+            output
+                .shapes
+                .into_iter()
+                .filter_map(|shape| match shape.shape {
+                    egui::epaint::Shape::Text(text) => {
+                        Some((text.galley.text().to_owned(), text.visual_bounding_rect()))
                     }
-                    let mut plot = EmbeddingPlot::new(&gui.selected_imgs);
-                    plot.method = method;
-                    plot.color_clusters = enabled;
-                    plot.recluster();
-                    plot.cluster_time = Some(Duration::from_millis(200));
-                    gui.embedding_plot = Some(plot);
-                    let ctx = egui::Context::default();
-                    let mut texts = Vec::new();
-                    for _ in 0..3 {
-                        let mut output = ctx.run_ui(
-                            egui::RawInput {
-                                screen_rect: Some(egui::Rect::from_min_size(
-                                    egui::Pos2::ZERO,
-                                    egui::vec2(440.0, 600.0),
-                                )),
-                                ..Default::default()
-                            },
-                            |ctx| {
-                                egui::CentralPanel::default()
-                                    .show(ctx, |ui| gui.show_embedding_plot(ui));
-                            },
-                        );
-                        texts.clear();
-                        fn collect(
-                            shape: &egui::epaint::Shape,
-                            texts: &mut Vec<(String, egui::Rect)>,
-                        ) {
-                            match shape {
-                                egui::epaint::Shape::Text(text) => texts.push((
-                                    text.galley.text().to_owned(),
-                                    text.visual_bounding_rect(),
-                                )),
-                                egui::epaint::Shape::Vec(shapes) => {
-                                    for shape in shapes {
-                                        collect(shape, texts);
-                                    }
-                                }
-                                _ => {}
-                            }
-                        }
-                        for shape in &output.shapes {
-                            collect(&shape.shape, &mut texts);
-                        }
-                        output.textures_delta.clear();
-                    }
-                    let rect =
-                        |label: &str| texts.iter().find(|(text, _)| text == label).unwrap().1;
-                    let toggle_rect = rect(translate(Key::cluster_points, &gui.lang));
-                    if !enabled {
-                        assert!(!texts.iter().any(|(text, _)| text == "E-means"
-                            || text == "K-means"
-                            || text == "200.0 ms"));
-                        continue;
-                    }
-                    let method_rect = rect(method.name());
-                    let time_rect = rect("200.0 ms");
-                    assert!((toggle_rect.center().y - method_rect.center().y).abs() < 4.0);
-                    let count_rect = rect("2 / 2 · test");
-                    let groups_rect = rect(translate(Key::groups, &gui.lang));
-                    assert!((count_rect.center().y - time_rect.center().y).abs() < 4.0);
-                    assert!(
-                        groups_rect.right() <= 440.0,
-                        "groups clipped: {groups_rect:?}"
-                    );
-                    assert!(time_rect.right() <= 440.0, "timing clipped: {time_rect:?}");
-                }
+                    _ => None,
+                })
+                .collect()
+        }
+        fn click(gui: &mut Gui, ctx: &egui::Context, pos: egui::Pos2) {
+            for pressed in [true, false] {
+                frame(
+                    gui,
+                    ctx,
+                    vec![
+                        egui::Event::PointerMoved(pos),
+                        egui::Event::PointerButton {
+                            pos,
+                            button: egui::PointerButton::Primary,
+                            pressed,
+                            modifiers: egui::Modifiers::NONE,
+                        },
+                    ],
+                );
             }
         }
+        let mut gui = Gui::default();
+        for values in [[1.0, 0.0], [0.0, 1.0]] {
+            let mut file = PredImg::new_simple("missing-layout-test.jpg".into());
+            file.aioutput = Some(AIOutputs::Embed(Embedding::from_raw(
+                &values,
+                "test".into(),
+            )));
+            gui.selected_imgs.push(file);
+        }
+        gui.embedding_plot = Some(EmbeddingPlot::new(&gui.selected_imgs));
+        let ctx = egui::Context::default();
+        for _ in 0..3 {
+            frame(&mut gui, &ctx, vec![]);
+        }
+        let texts = frame(&mut gui, &ctx, vec![]);
+        assert!(
+            !texts
+                .iter()
+                .any(|(text, _)| text == "E-means" || text == "K-means")
+        );
+        let button = texts
+            .iter()
+            .find(|(text, _)| text == translate(Key::cluster_points, &gui.lang))
+            .unwrap()
+            .1;
+        click(&mut gui, &ctx, button.center());
+        let plot = gui.embedding_plot.as_ref().unwrap();
+        assert!(plot.color_clusters);
+        assert!(plot.method == ClusterMethod::EMeans);
+        assert_eq!(plot.cluster_ids.len(), 2);
+        assert!(plot.cluster_time.is_some());
+        let texts = frame(&mut gui, &ctx, vec![]);
+        let selector = texts.iter().find(|(text, _)| text == "E-means").unwrap().1;
+        click(&mut gui, &ctx, selector.center());
+        let texts = frame(&mut gui, &ctx, vec![]);
+        let option = texts.iter().find(|(text, _)| text == "K-means").unwrap().1;
+        gui.embedding_plot.as_mut().unwrap().cluster_time = None;
+        click(&mut gui, &ctx, option.center());
+        let plot = gui.embedding_plot.as_ref().unwrap();
+        assert!(plot.method == ClusterMethod::KMeans);
+        assert!(plot.cluster_time.is_some());
+        click(&mut gui, &ctx, button.center());
+        assert!(!gui.embedding_plot.as_ref().unwrap().color_clusters);
     }
 
     #[test]

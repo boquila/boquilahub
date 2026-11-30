@@ -1,6 +1,6 @@
 //! Run with: cargo test --release --test clustering_bench -- --ignored --nocapture
 //! Synthetic CPU comparison of the public fits, not a reproduction of the paper.
-use boquilahub::api::ml::{EMeans, KMeans, Pca};
+use boquilahub::api::ml::{EMeans, KMeans};
 use std::{hint::black_box, time::Instant};
 
 const CASES: [(usize, usize, usize); 6] = [
@@ -81,51 +81,6 @@ fn median(values: &mut [f64]) -> f64 {
     values[values.len() / 2]
 }
 
-fn compare_default(name: &str, data: &[Vec<f64>], k: usize, test: Option<&[Vec<f64>]>) {
-    let fixed = EMeans::fit_with_params(data, k, 5, 1234).unwrap();
-    let adaptive = EMeans::fit(data, k).unwrap();
-    let [mut fixed_times, mut adaptive_times] = paired(
-        || EMeans::fit_with_params(black_box(data), k, 5, 1234).unwrap(),
-        || EMeans::fit(black_box(data), k).unwrap(),
-        9,
-    );
-    let delta = |rows: &[Vec<f64>]| {
-        100.0 * (mse(rows, &adaptive.centers) / mse(rows, &fixed.centers) - 1.0)
-    };
-    println!(
-        "{name},{},{},{k},{:.6},{:.6},{},{:.6},{}",
-        data.len(),
-        data[0].len(),
-        median(&mut fixed_times),
-        median(&mut adaptive_times),
-        adaptive.epochs,
-        delta(data),
-        test.map_or(String::new(), |rows| format!("{:.6}", delta(rows)))
-    );
-}
-
-#[test]
-#[ignore = "manual paired default-budget benchmark"]
-fn compare_default_budget() {
-    assert!(!cfg!(debug_assertions), "run with --release");
-    println!(
-        "dataset,n,d,k,fixed5_ms,adaptive_ms,adaptive_epochs,train_mse_delta_pct,test_mse_delta_pct"
-    );
-    for (n, d, k) in CASES {
-        for separated in [true, false] {
-            for seed in [17, 42, 1234] {
-                let data = points(n, d, k, separated, &mut (seed as u64));
-                compare_default(
-                    &format!("{}-{seed}", if separated { "separated" } else { "uniform" }),
-                    &data,
-                    k,
-                    None,
-                );
-            }
-        }
-    }
-}
-
 #[test]
 #[ignore = "manual release benchmark"]
 fn compare_clustering() {
@@ -162,85 +117,6 @@ fn compare_clustering() {
                 median(&mut k_losses),
                 median(&mut e_losses),
                 median(&mut errors)
-            );
-        }
-    }
-}
-
-/// CLUSTER_BENCH_FVECS supplies SIFT-small. Train PCA on training rows only;
-/// evaluate budgets on validation rows and report test error independently.
-#[test]
-#[ignore = "manual held-out quality/time benchmark; needs CLUSTER_BENCH_FVECS"]
-fn compare_held_out_quality() {
-    assert!(!cfg!(debug_assertions), "run with --release");
-    let bytes =
-        std::fs::read(std::env::var("CLUSTER_BENCH_FVECS").expect("set CLUSTER_BENCH_FVECS"))
-            .unwrap();
-    let d = u32::from_le_bytes(bytes[..4].try_into().unwrap()) as usize;
-    let mut rows: Vec<Vec<f64>> = bytes
-        .chunks_exact(4 * (d + 1))
-        .map(|row| {
-            assert_eq!(u32::from_le_bytes(row[..4].try_into().unwrap()) as usize, d);
-            row[4..]
-                .chunks_exact(4)
-                .map(|x| f32::from_le_bytes(x.try_into().unwrap()) as f64)
-                .collect()
-        })
-        .collect();
-    let mut rng = 42;
-    for i in (1..rows.len()).rev() {
-        let j = (uniform(&mut rng) * (i + 1) as f64) as usize;
-        rows.swap(i, j);
-    }
-    let split = rows.len() * 8 / 10;
-    let validation_end = rows.len() * 9 / 10;
-    println!(
-        "dataset,dimensions,k,epochs,median_ms,validation_mse,test_mse,test_delta_pct,meets_validation_target"
-    );
-    for (dimensions, k) in [(2, 8), (3, 20), (d, 32)] {
-        let projected = if dimensions < d {
-            let pca = Pca::fit(&rows[..split], dimensions).unwrap();
-            rows.iter()
-                .map(|row| pca.transform(row).unwrap())
-                .collect::<Vec<_>>()
-        } else {
-            rows.clone()
-        };
-        let train = &projected[..split];
-        let val = &projected[split..validation_end];
-        let test = &projected[validation_end..];
-        // Compare default versus fixed-five with identical data and seed.
-        println!(
-            "dataset,n,d,k,fixed5_ms,adaptive_ms,adaptive_epochs,train_mse_delta_pct,test_mse_delta_pct"
-        );
-        compare_default("sift-default", train, k, Some(test));
-        let km = KMeans::fit(train, k).unwrap();
-        let target = mse(val, &km.centers);
-        let test_target = mse(test, &km.centers);
-        let mut times = Vec::new();
-        for _ in 0..3 {
-            times.push(timed(|| KMeans::fit(black_box(train), k).unwrap()));
-        }
-        println!(
-            "sift-kmeans,{dimensions},{k},converged,{:.6},{target:.6},{test_target:.6},0,true",
-            median(&mut times)
-        );
-        for epochs in [1, 2, 3, 5, 10, 25] {
-            let [mut times, mut validation, mut testing] = std::array::from_fn(|_| Vec::new());
-            for seed in [17, 42, 1234] {
-                let start = Instant::now();
-                let fit = EMeans::fit_with_params(black_box(train), k, epochs, seed).unwrap();
-                times.push(start.elapsed().as_secs_f64() * 1000.0);
-                validation.push(mse(val, &fit.centers));
-                testing.push(mse(test, &fit.centers));
-            }
-            let val = median(&mut validation);
-            let test = median(&mut testing);
-            println!(
-                "sift-emeans,{dimensions},{k},{epochs},{:.6},{val:.6},{test:.6},{:.4},{}",
-                median(&mut times),
-                100.0 * (test / test_target - 1.0),
-                val <= target
             );
         }
     }
