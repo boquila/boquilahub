@@ -1,6 +1,19 @@
 use anyhow::{ensure, Result};
 use boquilahub::api::abstractions::AIOutputs;
 use boquilahub::api::bq::{process_imgbuf, Ep, GlobalBQ};
+use boquilahub::api::check_gpu;
+
+#[cfg(not(feature = "webgpu"))]
+#[test]
+fn check_gpu_exits_with_failure_when_unavailable() {
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_boquilahub"))
+        .arg("check-gpu")
+        .env("CUDA_VISIBLE_DEVICES", "-1")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("GPU unavailable"));
+}
 
 #[test]
 #[ignore = "requires the configured GPU and its runtime libraries"]
@@ -17,6 +30,7 @@ fn configured_gpu_matches_cpu() -> Result<()> {
         }
     }
     println!("{}", ort::info());
+    assert!(!check_gpu()?.is_empty());
     let image = image::open("tests/assets/img.jpg")?.to_rgb8();
     let mut results = Vec::new();
     for ep in [Ep::Cpu, Ep::gpu(), Ep::Cpu] {

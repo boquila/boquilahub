@@ -1,5 +1,6 @@
 use crate::api::{
     bq::{AIMetadata, BQModel, Ep, GlobalBQ},
+    check_gpu,
     models::Task,
     rest::{get_ipv4_address, Rest},
 };
@@ -57,6 +58,9 @@ pub enum Commands {
 
     /// Print list of models
     List,
+
+    /// Test GPU acceleration
+    CheckGpu,
 
     /// Start the GUI, while keeping the terminal
     Gui,
@@ -137,6 +141,13 @@ impl Cli {
                 print_ais_table(&ais);
                 std::process::exit(0);
             }
+            Commands::CheckGpu => match check_gpu() {
+                Ok(adapter) => println!("✓ GPU ready · {adapter}"),
+                Err(error) => {
+                    eprintln!("× GPU unavailable · {error:#}");
+                    std::process::exit(1);
+                }
+            },
             Commands::Pull(args) => match pull(&args.model).await {
                 Ok(_) => {}
                 Err(e) => eprintln!("❌ Failed to pull model {}: {}", &args.model, e),

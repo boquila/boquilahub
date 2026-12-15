@@ -23,7 +23,8 @@ ndarray = "0.17.2"
 nalgebra = { version = "0.35.0", default-features = false, features = ["std"] }
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.150"
-ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std","ndarray","download-binaries","copy-dylibs","tls-rustls"] }
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std","ndarray","download-binaries","copy-dylibs","tls-rustls","api-24"] }
+libloading = { version = "0.8", optional = true }
 axum = { version = "0.8.9", default-features = false, features = ["multipart", "http1", "tokio"] }
 tokio = { version = "1.53.1", features = ["rt-multi-thread", "macros", "sync", "net", "fs", "io-util"] }
 reqwest = { version = "0.13.4", features = ["json","blocking", "multipart"] }
@@ -46,7 +47,7 @@ half = {version= "2.7.1", features = ["serde"]}
 [features]
 default = ["webgpu"]
 webgpu = ["ort/webgpu"]
-cuda = ["ort/cuda"]
+cuda = ["ort/cuda", "dep:libloading"]
 # Linux/macOS releases: compile ffmpeg from source and link it statically (via
 # ffmpeg-sys-next's `build` feature) instead of using a prebuilt shared lib, so
 # releases don't depend on the distro's libav*.so.* version. Must be passed
