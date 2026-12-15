@@ -85,6 +85,9 @@ jobs:
 
       - name: Build release
         shell: bash
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "fat"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "1"
         run: |
           if [ "${{ runner.os }}" = "macOS" ]; then
             chmod +x .github/macos-cc-shim.sh
