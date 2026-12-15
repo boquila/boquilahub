@@ -21,6 +21,8 @@ pub fn main() {
 
     #[cfg(windows)]
     {
+        // ONNX Runtime uses STL helpers missing from VS 2022.
+        println!("cargo:rustc-link-search=native={}/deps/msvc-14.53", env!("CARGO_MANIFEST_DIR"));
         copy_ffmpeg_libs(&target_dir);
         add_icon()
     }

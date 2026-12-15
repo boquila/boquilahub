@@ -2,6 +2,8 @@ pub mod abstractions;
 pub mod bq;
 pub mod export;
 pub mod formats;
+mod gpu;
+pub use gpu::check_gpu;
 pub mod models;
 pub mod ml;
 pub mod processing;

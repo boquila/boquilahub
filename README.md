@@ -56,6 +56,8 @@ Download supported models on [website](https://boquila.org/hub). You can also us
 
 And soon more
 
+Run `boquilahub check-gpu` to test GPU acceleration without CPU fallback and print the adapter and backend.
+
 ## How to compile
 
 Install Rust, then clone the repository.
@@ -67,11 +69,11 @@ cd boquilahub
 
 **Windows / Linux**
 
-Windows requires Visual Studio 2026 Build Tools with **Desktop development with C++** and Windows SDK.
+Windows requires Visual Studio 2022 or newer with **Desktop development with C++**, the Windows SDK and LLVM (libclang).
 
 ```shell
 cargo xtask fetch
-cargo build --release
+cargo build
 ```
 
 For NVIDIA CUDA, install the libraries listed above and use this build command instead.

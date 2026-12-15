@@ -5,7 +5,7 @@ use super::processing::post::PostProcessing;
 use super::processing::pre::slice_image;
 use anyhow::{bail, ensure, Context, Result};
 use image::{ImageBuffer, Rgb};
-use ort::session::builder::GraphOptimizationLevel;
+use ort::session::builder::{GraphOptimizationLevel, SessionBuilder};
 #[cfg(feature = "cuda")]
 use ort::ep::CUDA;
 #[cfg(feature = "webgpu")]
@@ -104,6 +104,10 @@ fn parse_bq_header(content: &[u8], file_stem: &str) -> Result<(AIMetadata, usize
 
 impl BQModel {
     pub fn session_from_memory(model_data: &[u8], ep: Ep) -> Result<Session> {
+        Ok(Self::session_builder(ep)?.commit_from_memory(model_data)?)
+    }
+
+    pub(super) fn session_builder(ep: Ep) -> Result<SessionBuilder> {
         let environment = ORT_ENVIRONMENT.as_ref().map_err(ort_err)?;
         let mut builder = Session::builder(environment).map_err(ort_err)?;
         builder = builder.with_optimization_level(GraphOptimizationLevel::Level3).map_err(ort_err)?;
@@ -114,7 +118,7 @@ impl BQModel {
             Ep::WebGPU => builder = builder.with_execution_providers([WebGPU::default().build().error_on_failure()]).map_err(ort_err)?,
             _ => {}
         }
-        Ok(builder.commit_from_memory(model_data)?)
+        Ok(builder)
     }
 
     pub fn import_data(file_path: impl AsRef<Path>) -> Result<(AIMetadata, Vec<u8>)> {
@@ -336,8 +340,10 @@ impl Ep {
     pub fn gpu() -> Ep {
         #[cfg(feature = "cuda")]
         { return Ep::Cuda; }
-        #[cfg(feature = "webgpu")]
+        #[cfg(all(feature = "webgpu", not(feature = "cuda")))]
         { return Ep::WebGPU; }
+        #[cfg(not(any(feature = "cuda", feature = "webgpu")))]
+        { Ep::Cpu }
     }
 
     pub const fn variants() -> &'static [Ep] {
