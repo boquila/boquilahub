@@ -21,11 +21,8 @@ pub fn main() {
 
     #[cfg(windows)]
     {
-        // Prefer the STL import library matching the prebuilt ONNX Runtime.
-        let msvc = Path::new(env!("CARGO_MANIFEST_DIR")).join("deps/msvc-14.53");
-        assert!(msvc.join("msvcprt.lib").is_file(), "run cargo xtask fetch first");
-        println!("cargo:rerun-if-changed={}/msvcprt.lib", msvc.display());
-        println!("cargo:rustc-link-search=native={}", msvc.display());
+        // ONNX Runtime uses STL helpers missing from VS 2022.
+        println!("cargo:rustc-link-search=native={}/deps/msvc-14.53", env!("CARGO_MANIFEST_DIR"));
         copy_ffmpeg_libs(&target_dir);
         add_icon()
     }
@@ -126,7 +123,6 @@ fn copy_ffmpeg_libs(target_dir: &Path) {
     #[cfg(target_os = "linux")]
     let (subdir, ext) = ("lib", ".so");
 
-    println!("cargo:rerun-if-changed={FFMPEG_DIR}/{subdir}");
     for entry in std::fs::read_dir(format!("{FFMPEG_DIR}/{subdir}")).expect("read ffmpeg dir") {
         let entry = entry.unwrap();
         if !entry.file_type().map(|ft| ft.is_file() || ft.is_symlink()).unwrap_or(false) {

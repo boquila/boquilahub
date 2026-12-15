@@ -3,7 +3,7 @@ name = "xtask"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "Workspace tasks: downloads ffmpeg before build."
+description = "Fetch native build dependencies."
 
 [target.'cfg(windows)'.dependencies]
 sha2 = "0.10"
