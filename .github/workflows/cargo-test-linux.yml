@@ -29,14 +29,14 @@ jobs:
         with:
           cache-targets: false
 
-      - name: Fetch FFmpeg
+      - name: Fetch native dependencies
         run: cargo xtask fetch
-
-      - name: Test
-        run: cargo test -- --nocapture
 
       - name: Build binary
         run: cargo build
+
+      - name: Test
+        run: cargo test -- --nocapture
 
       - name: Pull a model
         run: ./target/debug/boquilahub pull yolov11n

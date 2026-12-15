@@ -142,20 +142,20 @@ fn ensure_ffmpeg(deps: &Path) {
 fn ensure_ffmpeg(deps: &Path) {
     let dest = deps.join(FFMPEG_DIR);
 
-    println!("xtask: linking Homebrew ffmpeg into deps/ffmpeg ...");
+    println!("xtask: linking Homebrew ffmpeg@9 into deps/ffmpeg ...");
     let out = Command::new("brew")
-        .args(["--prefix", "ffmpeg"])
+        .args(["--prefix", "ffmpeg@9"])
         .output()
-        .expect("failed to run `brew`; install Homebrew, then `brew install ffmpeg`");
+        .expect("failed to run `brew`; install Homebrew, then `brew install ffmpeg@9`");
     assert!(
         out.status.success(),
-        "`brew --prefix ffmpeg` failed; run `brew install ffmpeg` first"
+        "`brew --prefix ffmpeg@9` failed; run `brew install ffmpeg@9` first"
     );
     let prefix = String::from_utf8(out.stdout).expect("brew output not UTF-8");
     let prefix = Path::new(prefix.trim());
     assert!(
         prefix.join("include").exists() && prefix.join("lib").exists(),
-        "Homebrew ffmpeg at {} lacks include/ or lib/; try `brew reinstall ffmpeg`",
+        "Homebrew ffmpeg@9 at {} lacks include/ or lib/; try `brew reinstall ffmpeg@9`",
         prefix.display()
     );
     std::os::unix::fs::symlink(prefix, &dest)

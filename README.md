@@ -67,14 +67,20 @@ git clone https://github.com/boquila/boquilahub/
 cd boquilahub
 ```
 
-**Windows / Linux**
+Install the prerequisites for your platform once.
 
-Windows requires Visual Studio 2026 Build Tools with **Desktop development with C++** and Windows SDK.
+- **Windows x64** requires Visual Studio 2022 or 2026 Build Tools with **Desktop development with C++**, the Windows SDK, and LLVM (including libclang).
+- **Linux x64** requires curl, tar, xz, a C/C++ toolchain, pkg-config, libclang and ALSA development headers. On Ubuntu run `sudo apt install build-essential curl xz-utils pkg-config libclang-dev libasound2-dev`.
+- **macOS on Apple Silicon** requires Xcode Command Line Tools and `brew install ffmpeg@9`.
+
+From the repository root, run
 
 ```shell
 cargo xtask fetch
-cargo build --release
+cargo build
 ```
+
+Use `cargo build --release` for an optimized binary. Cargo uses the FFmpeg in `deps/ffmpeg` even if you have set `FFMPEG_DIR` globally. On Windows, fetch also downloads the Microsoft C++ import library needed by ONNX Runtime into `deps/`. It leaves your installed toolchain unchanged.
 
 For NVIDIA CUDA, install the libraries listed above and use this build command instead.
 
@@ -82,7 +88,7 @@ For NVIDIA CUDA, install the libraries listed above and use this build command i
 cargo build --release --no-default-features --features cuda
 ```
 
-**macOS**
+**macOS (static FFmpeg)**
 
 ```shell
 brew install pkg-config x264 nasm
