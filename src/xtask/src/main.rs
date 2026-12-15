@@ -1,17 +1,5 @@
-// Workspace tasks. Run via `cargo xtask <cmd>` (alias in .cargo/config.toml).
-//
-//   cargo xtask fetch   Download ffmpeg into deps/.
-//
-// This runs as its own cargo invocation, so the deps are on disk *before*
-// `cargo build` compiles ffmpeg-sys-next (which links ffmpeg at build time).
-//
-// The ffmpeg fetched here is a prebuilt shared lib, used for ordinary/debug
-// builds. `cargo build --features ffmpeg-static` (release builds; see
-// Cargo.toml) instead compiles ffmpeg from source and links it statically on
-// Linux/macOS, ignoring this fetch for ffmpeg. The macOS release workflow skips
-// this task entirely. ONNX Runtime is fetched by `ort` on every platform.
+//! `cargo xtask fetch` prepares native libraries before Cargo builds their Rust bindings.
 
-// On macOS the download/extract helpers below go unused.
 #![cfg_attr(target_os = "macos", allow(dead_code))]
 
 use std::path::{Path, PathBuf};
@@ -44,11 +32,38 @@ fn deps_dir() -> PathBuf {
 fn fetch() {
     let deps = deps_dir();
     std::fs::create_dir_all(&deps).unwrap();
+    #[cfg(windows)]
+    ensure_msvcprt(&deps);
     ensure_ffmpeg(&deps);
     println!("xtask: deps ready in {}", deps.display());
 }
 
-// ---- ffmpeg --------------------------------------------------------------
+#[cfg(windows)]
+fn ensure_msvcprt(deps: &Path) {
+    let dest = deps.join("msvc-14.53");
+    if dest.join("msvcprt.lib").is_file() {
+        return;
+    }
+    let archive = deps.join("msvc.zip");
+    let hash = "1c58a8ad4bccfcf61a5e05bdbf81686a1c53a0114b754dee60ad10dc131c2f95";
+    let url = format!("https://download.visualstudio.microsoft.com/download/pr/aad09a18-fd5d-45d3-91e5-9fc87e932d9f/{hash}/Microsoft.VC.14.53.CRT.x64.Store.base.vsix");
+    download(&archive, &url, hash);
+    let member = "Contents/VC/Tools/MSVC/14.53.36930/lib/x64/msvcprt.lib";
+    run("tar.exe", &["-xf", str(&archive), "-C", str(deps), "--strip-components", "7", member]);
+    std::fs::create_dir_all(&dest).unwrap();
+    std::fs::rename(deps.join("msvcprt.lib"), dest.join("msvcprt.lib")).unwrap();
+    let _ = std::fs::remove_file(archive);
+}
+
+#[cfg(windows)]
+fn download(archive: &Path, url: &str, sha256: &str) {
+    use sha2::{Digest, Sha256};
+
+    run("curl.exe", &["-fsSL", "--retry", "3", "-o", str(archive), url]);
+    let mut hash = Sha256::new();
+    std::io::copy(&mut std::fs::File::open(archive).unwrap(), &mut hash).unwrap();
+    assert_eq!(format!("{:x}", hash.finalize()), sha256, "checksum mismatch for {url}");
+}
 
 #[cfg(windows)]
 fn ensure_ffmpeg(deps: &Path) {
@@ -57,15 +72,12 @@ fn ensure_ffmpeg(deps: &Path) {
         return;
     }
     println!("xtask: downloading ffmpeg 9.0.2 (windows) ...");
-    let archive = deps.join("ffmpeg.7z");
-    let z7 = deps.join("7zr.exe");
-    // curl.exe + a standalone 7zr.exe, both available without extra tooling.
-    run("curl.exe", &["-L", "-o", str(&archive),
-        "https://github.com/GyanD/codexffmpeg/releases/download/9.0.2/ffmpeg-9.0.2-full_build-shared.7z"]);
-    run("curl.exe", &["-sL", "-o", str(&z7), "https://www.7-zip.org/a/7zr.exe"]);
-    run(str(&z7), &["x", str(&archive), &format!("-o{}", deps.display()), "-y"]);
-    let _ = std::fs::remove_file(&archive);
-    let _ = std::fs::remove_file(&z7);
+    let archive = deps.join("ffmpeg.zip");
+    download(&archive,
+        "https://github.com/GyanD/codexffmpeg/releases/download/9.0.2/ffmpeg-9.0.2-full_build-shared.zip",
+        "8d31e162f1616e37aab3fa2db991b97e1b8dbeb1c8465fd81a81be16ff91b328");
+    run("tar.exe", &["-xf", str(&archive), "-C", str(deps)]);
+    let _ = std::fs::remove_file(archive);
     rename_into(deps, "ffmpeg-9.0.2-full_build-shared", FFMPEG_DIR);
     assert!(dest.exists(), "ffmpeg setup failed: {} missing", dest.display());
 }
@@ -78,7 +90,7 @@ fn ensure_ffmpeg(deps: &Path) {
     }
     println!("xtask: downloading ffmpeg 9.1 (linux, BtbN gpl-shared) ...");
     let archive = deps.join("ffmpeg.tar.xz");
-    run("curl", &["-fL", "-o", str(&archive),
+    run("curl", &["-fL", "--retry", "3", "-o", str(&archive),
         "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.1-latest-linux64-gpl-shared-9.1.tar.xz"]);
     run("tar", &["xf", str(&archive), "-C", str(deps)]);
     let _ = std::fs::remove_file(&archive);

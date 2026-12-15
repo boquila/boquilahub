@@ -19,16 +19,18 @@ jobs:
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
         with:
-          key: ort-rc15-v2
+          cache-targets: false
 
-      - name: Fetch FFmpeg
+      - name: Fetch native dependencies
         run: cargo xtask fetch
-
-      - name: Test
-        run: cargo test -- --nocapture
 
       - name: Build binary
         run: cargo build
+        env:
+          FFMPEG_DIR: C:\unrelated-ffmpeg
+
+      - name: Test
+        run: cargo test -- --nocapture
 
       - name: Pull a model
         shell: pwsh

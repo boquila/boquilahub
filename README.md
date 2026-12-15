@@ -69,11 +69,11 @@ cd boquilahub
 
 **Windows / Linux**
 
-Windows requires Visual Studio 2026 Build Tools with **Desktop development with C++** and Windows SDK.
+Windows requires Visual Studio 2022 or newer with **Desktop development with C++**, the Windows SDK and LLVM (libclang).
 
 ```shell
 cargo xtask fetch
-cargo build --release
+cargo build
 ```
 
 For NVIDIA CUDA, install the libraries listed above and use this build command instead.
