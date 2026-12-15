@@ -56,7 +56,7 @@ Download supported models on [website](https://boquila.org/hub). You can also us
 
 And soon more
 
-Run `boquilahub check-gpu` to test the GPU runtime used by `serve`. It verifies a small calculation with CPU fallback disabled, then prints the adapter name and backend. If the check fails, it reports the reason and exits with code 1.
+Run `boquilahub check-gpu` to test GPU acceleration without CPU fallback and print the adapter and backend.
 
 ## How to compile
 
