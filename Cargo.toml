@@ -57,9 +57,7 @@ cuda = ["ort/cuda", "dep:libloading"]
 ffmpeg-static = ["ffmpeg-next/build", "ffmpeg-next/build-license-gpl", "ffmpeg-next/build-lib-x264"]
 
 [profile.release]
-lto = true
 strip = true
-codegen-units = 1
 opt-level = 3
 
 [build-dependencies]
