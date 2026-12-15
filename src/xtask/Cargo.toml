@@ -5,4 +5,5 @@ edition = "2021"
 publish = false
 description = "Workspace tasks: downloads ffmpeg before build."
 
-[dependencies]
+[target.'cfg(windows)'.dependencies]
+sha2 = "0.10"
