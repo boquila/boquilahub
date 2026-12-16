@@ -23,6 +23,8 @@ pub fn main() {
     {
         // ONNX Runtime uses STL helpers missing from VS 2022.
         println!("cargo:rustc-link-search=native={}/deps/msvc-14.53", env!("CARGO_MANIFEST_DIR"));
+        #[cfg(target_env = "msvc")]
+        delay_load_dlls(&out_dir);
         copy_ffmpeg_libs(&target_dir);
         add_icon()
     }
@@ -114,6 +116,52 @@ fn add_icon() {
     embed_resource::compile("assets/app.rc", embed_resource::NONE)
         .manifest_optional()
         .unwrap();
+}
+
+#[cfg(all(windows, target_env = "msvc"))]
+fn delay_load_dlls(out_dir: &Path) {
+    println!("cargo:rustc-link-arg-bins=delayimp.lib");
+    // Keep the GUI's graphics driver off the CLI startup path.
+    println!("cargo:rustc-link-arg-bins=/DELAYLOAD:OPENGL32.dll");
+    #[cfg(feature = "webgpu")]
+    println!("cargo:rustc-link-arg-bins=/DELAYLOAD:webgpu_dawn.dll");
+    // The CPU and CUDA variants of ort also link the unused DirectML provider.
+    #[cfg(not(feature = "webgpu"))]
+    {
+        println!("cargo:rustc-link-arg-bins=/DELAYLOAD:directml.dll");
+        println!("cargo:rustc-link-arg-bins=/DELAYLOAD:d3d12.dll");
+    }
+
+    // The Windows FFmpeg package ships GNU import libraries, which LINK
+    // cannot delay-load. Build MSVC import libraries from its export lists.
+    let dir = format!("{FFMPEG_DIR}/lib");
+    println!("cargo:rerun-if-changed={dir}");
+    println!("cargo:rustc-link-search=native={}", out_dir.display());
+    let target = std::env::var("TARGET").unwrap();
+    let lib = find_msvc_tools::find_tool(&target, "lib.exe").expect("MSVC lib.exe");
+    let mut dlls = Vec::new();
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let def = entry.unwrap().path();
+        if def.extension().is_none_or(|ext| ext != "def") {
+            continue;
+        }
+        let stem = def.file_stem().unwrap().to_str().unwrap();
+        let (name, _) = stem.split_once('-').expect("versioned FFmpeg .def file");
+        let status = lib
+            .to_command()
+            .args(["/NOLOGO", "/MACHINE:X64"])
+            .arg(format!("/DEF:{}", def.display()))
+            .arg(format!("/NAME:{stem}.dll"))
+            .arg(format!("/OUT:{}/{name}.lib", out_dir.display()))
+            .status()
+            .unwrap();
+        assert!(status.success(), "could not build {name}.lib");
+        println!("cargo:rustc-link-arg-bins=/DELAYLOAD:{stem}.dll");
+        dlls.push(format!("{stem}.dll"));
+    }
+    assert!(!dlls.is_empty(), "missing FFmpeg .def files in {FFMPEG_DIR}/lib");
+    dlls.sort();
+    println!("cargo:rustc-env=FFMPEG_DLLS={}", dlls.join(";"));
 }
 
 #[cfg(any(windows, all(target_os = "linux", not(feature = "ffmpeg-static"))))]

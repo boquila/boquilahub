@@ -58,7 +58,7 @@ impl Gui {
                                 }
                                 None => self.push_toast(super::Message::Error),
                             },
-                            Err(_) => self.push_toast(super::Message::Error),
+                            Err(error) => self.push_toast(super::Message::error(error)),
                         }
                         self.dialog = OpenDialog::None;
                     }
@@ -97,8 +97,8 @@ impl Gui {
 
         let mut feed = match stream::Feed::new(&url) {
             Ok(f) => f,
-            Err(_) => {
-                self.push_toast(super::Message::Error);
+            Err(error) => {
+                self.push_toast(super::Message::error(error));
                 return;
             }
         };

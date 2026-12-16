@@ -3,6 +3,7 @@ pub mod bq;
 pub mod export;
 pub mod formats;
 mod gpu;
+mod native;
 pub use gpu::check_gpu;
 pub mod models;
 pub mod ml;

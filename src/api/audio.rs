@@ -11,9 +11,8 @@ pub struct AudioData {
 }
 
 impl AudioData {
-    pub fn from_file(path: impl AsRef<std::path::Path>) -> Result<Self, ffmpeg::Error> {
-        ffmpeg::init()?;
-        ffmpeg::util::log::set_level(ffmpeg::util::log::Level::Quiet);
+    pub fn from_file(path: impl AsRef<std::path::Path>) -> anyhow::Result<Self> {
+        super::native::init_ffmpeg()?;
         let mut ictx = ffmpeg::format::input(&path.as_ref())?;
 
         let stream = ictx
@@ -96,11 +95,11 @@ impl AudioData {
     }
 
     // ffmpeg-next only opens input by path, so round-trip bytes through a temp file.
-    pub fn from_bytes(data: &[u8]) -> Result<Self, ffmpeg::Error> {
+    pub fn from_bytes(data: &[u8]) -> anyhow::Result<Self> {
         static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let n = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let path = std::env::temp_dir().join(format!("bq_audio_{}_{n}", std::process::id()));
-        std::fs::write(&path, data).map_err(|_| ffmpeg::Error::External)?;
+        std::fs::write(&path, data)?;
         let result = Self::from_file(&path);
         let _ = std::fs::remove_file(&path);
         result

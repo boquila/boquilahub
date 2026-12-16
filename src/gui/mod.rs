@@ -308,11 +308,16 @@ struct Temp {
 enum Message {
     Success(String),
     Error,
+    ErrorDetail(String),
 }
 
 impl Message {
     fn ok(msg: impl Into<String>) -> Self {
         Message::Success(msg.into())
+    }
+
+    fn error(error: impl std::fmt::Display) -> Self {
+        Message::ErrorDetail(error.to_string())
     }
 }
 
@@ -483,6 +488,9 @@ impl Gui {
                     match &toast.msg {
                         Message::Success(str) => {ui.label(str);},
                         Message::Error => {ui.label(self.t(Key::error_ocurred));}
+                        Message::ErrorDetail(detail) => {
+                            ui.colored_label(ui.visuals().error_fg_color, detail);
+                        }
                     }
                 });
                 ui.request_repaint();
@@ -592,8 +600,8 @@ impl Gui {
         });
 
         if (self.ai_selected != previous_ai) && (self.ai_selected.is_some()) {
-            if self.set_ai(self.ep_selected).is_err() {
-                self.push_toast(Message::Error);
+            if let Err(error) = self.set_ai(self.ep_selected) {
+                self.push_toast(Message::error(error));
             }
         }
 
@@ -676,8 +684,8 @@ impl Gui {
             });
             if self.extra_ais[index].selected != previous {
                 self.extra_ais[index].settings = AiConfigSlot::default();
-                if self.set_extra_ai(index, self.ep_selected).is_err() {
-                    self.push_toast(Message::Error);
+                if let Err(error) = self.set_extra_ai(index, self.ep_selected) {
+                    self.push_toast(Message::error(error));
                 }
             }
             if remove != Some(index) {
@@ -749,14 +757,14 @@ impl Gui {
                     match self.set_ai(temp_ep_selected) {
                         Ok(()) => {
                             for index in 0..self.extra_ais.len() {
-                                if self.set_extra_ai(index, temp_ep_selected).is_err() {
-                                    self.push_toast(Message::Error);
+                                if let Err(error) = self.set_extra_ai(index, temp_ep_selected) {
+                                    self.push_toast(Message::error(error));
                                 }
                             }
                             self.ep_selected = temp_ep_selected;
                         }
-                        Err(_e) => {
-                            self.push_toast(Message::Error);
+                        Err(error) => {
+                            self.push_toast(Message::error(error));
                         }
                     }
                 }
@@ -887,8 +895,8 @@ impl Gui {
             self.audio_state.progress_bar = self.selected_audios.get_progress();
             if was_empty {
                 self.audio_texture_n = 1;
-                if self.load_current_audio().is_err() {
-                    self.push_toast(Message::Error);
+                if let Err(error) = self.load_current_audio() {
+                    self.push_toast(Message::error(error));
                 }
             }
         }
@@ -904,8 +912,8 @@ impl Gui {
 
     /// Load (decode) the AudioData for the currently-selected audio file and
     /// reset all derived view state (spectrum, texture, view range, playhead). The
-    /// returned `Ok(())` / `Err(())` reflects whether the file could be opened.
-    pub(super) fn load_current_audio(&mut self) -> Result<(), ()> {
+    /// caller displays any error returned by the decoder.
+    pub(super) fn load_current_audio(&mut self) -> Result<()> {
         self.stop_playback();
         self.audio_data = None;
         self.audio_spectrogram = None;
@@ -926,17 +934,11 @@ impl Gui {
             return Ok(());
         };
 
-        match AudioData::from_file(&pred.file_path) {
-            Ok(audio) => {
-                let mono = audio.to_mono();
-                let dur = mono.duration();
-                self.audio_data = Some(mono);
-                self.audio_view_range = (0.0, dur.max(0.01));
-                self.audio_view_range_dirty = true;
-                Ok(())
-            }
-            Err(_) => Err(()),
-        }
+        let mono = AudioData::from_file(&pred.file_path)?.to_mono();
+        self.audio_view_range = (0.0, mono.duration().max(0.01));
+        self.audio_data = Some(mono);
+        self.audio_view_range_dirty = true;
+        Ok(())
     }
 
     pub(super) fn current_video(&self) -> Option<&PredVideo> {
@@ -974,7 +976,9 @@ impl Gui {
             return;
         };
 
-        if let Ok(probe) = VideofileProcessor::probe(&path_str) {
+        if let Ok(probe) = VideofileProcessor::probe(&path_str)
+            .inspect_err(|error| self.push_toast(Message::error(error)))
+        {
             if let Some(pv) = self.selected_videos.get_mut(idx) {
                 // First open for this video — fill in metadata + frames vec
                 // (or load the sidecar if there is one). No-op on subsequent

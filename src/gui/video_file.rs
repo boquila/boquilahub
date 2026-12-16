@@ -69,7 +69,13 @@ impl Gui {
         if needs_fresh_decoder
             && let Some(path) = path_for_decoder
         {
-            let fresh = video_file::VideofileProcessor::new(&path);
+            let fresh = match video_file::VideofileProcessor::new(&path) {
+                Ok(processor) => processor,
+                Err(error) => {
+                    self.push_toast(super::Message::error(error));
+                    return;
+                }
+            };
             *self.video_file_processor.lock().unwrap() = Some(fresh);
         }
 

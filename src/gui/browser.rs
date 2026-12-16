@@ -51,8 +51,8 @@ impl Gui {
                     self.paint(ui, self.image_texture_n - 1);
                 }
                 Mode::Audio => {
-                    if self.load_current_audio().is_err() {
-                        self.push_toast(Message::Error);
+                    if let Err(error) = self.load_current_audio() {
+                        self.push_toast(Message::error(error));
                     }
                 }
                 Mode::Video => self.load_current_video(ui),

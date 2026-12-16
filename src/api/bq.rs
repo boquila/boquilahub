@@ -108,6 +108,10 @@ impl BQModel {
     }
 
     pub(super) fn session_builder(ep: Ep) -> Result<SessionBuilder> {
+        #[cfg(all(windows, target_env = "msvc", feature = "webgpu"))]
+        if ep == Ep::WebGPU {
+            super::native::require_webgpu()?;
+        }
         let environment = ORT_ENVIRONMENT.as_ref().map_err(ort_err)?;
         let mut builder = Session::builder(environment).map_err(ort_err)?;
         builder = builder.with_optimization_level(GraphOptimizationLevel::Level3).map_err(ort_err)?;

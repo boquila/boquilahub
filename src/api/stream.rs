@@ -13,10 +13,8 @@ pub struct Feed {
 }
 
 impl Feed {
-    pub fn new(url: &str) -> Result<Self, ffmpeg::Error> {
-        // Initialize FFmpeg
-        ffmpeg::init()?;
-        ffmpeg::util::log::set_level(ffmpeg::util::log::Level::Quiet);
+    pub fn new(url: &str) -> anyhow::Result<Self> {
+        super::native::init_ffmpeg()?;
 
         // Open the RTSP stream with options for better RTSP handling
         let mut opts: ffmpeg::Dictionary<'_> = ffmpeg::Dictionary::new();

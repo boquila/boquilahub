@@ -36,12 +36,20 @@ jobs:
         shell: pwsh
         run: ./target/debug/boquilahub.exe pull yolov11n
 
-      - name: Run GUI for 20 seconds
+      - name: Check standalone CLI and GUI without bundled DLLs
         shell: pwsh
         run: |
-          $proc = Start-Process -NoNewWindow -FilePath ./target/debug/boquilahub.exe -ArgumentList "gui" -PassThru
+          $dir = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/standalone"
+          $exe = Copy-Item ./target/debug/boquilahub.exe -Destination $dir -PassThru
+          $gpu = & $exe.FullName check-gpu 2>&1
+          if ($LASTEXITCODE -ne 1 -or "$gpu" -notmatch 'webgpu_dawn\.dll') {
+            throw "Expected a missing WebGPU DLL error, got $gpu"
+          }
+          & $exe.FullName --version
+          if ($LASTEXITCODE -ne 0) { throw "Standalone --version failed" }
+          $proc = Start-Process -WindowStyle Hidden -FilePath $exe.FullName -ArgumentList "gui" -PassThru
           Start-Sleep -Seconds 20
           if ($proc.HasExited) {
-            exit $proc.ExitCode
+            throw "Standalone GUI exited early with code $($proc.ExitCode)"
           }
           Stop-Process -Id $proc.Id -Force

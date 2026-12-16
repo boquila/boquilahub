@@ -526,6 +526,7 @@ dependencies = [
  "embed-resource",
  "fast_image_resize",
  "ffmpeg-next",
+ "find-msvc-tools",
  "font-subset",
  "half",
  "image",

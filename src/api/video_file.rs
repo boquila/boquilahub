@@ -35,17 +35,16 @@ pub struct VideofileProcessor {
 }
 
 impl VideofileProcessor {
-    pub fn new(file_path: &str) -> Self {
-        ffmpeg::init().unwrap();
-        ffmpeg::util::log::set_level(ffmpeg::util::log::Level::Quiet);
+    pub fn new(file_path: &str) -> anyhow::Result<Self> {
+        super::native::init_ffmpeg()?;
 
-        let input_ctx = ffmpeg::format::input(&Path::new(file_path)).unwrap();
+        let input_ctx = ffmpeg::format::input(&Path::new(file_path))?;
 
         let (stream_index, frames, fps, decoder) = {
             let video_stream = input_ctx
                 .streams()
                 .best(ffmpeg::media::Type::Video)
-                .unwrap();
+                .ok_or(ffmpeg::Error::StreamNotFound)?;
             let idx = video_stream.index();
             let fr = video_stream.frames();
             let avg = video_stream.avg_frame_rate();
@@ -54,11 +53,9 @@ impl VideofileProcessor {
             } else {
                 0.0
             };
-            let dec = ffmpeg::codec::context::Context::from_parameters(video_stream.parameters())
-                .unwrap()
+            let dec = ffmpeg::codec::context::Context::from_parameters(video_stream.parameters())?
                 .decoder()
-                .video()
-                .unwrap();
+                .video()?;
             let fps = if fps_from_stream > 0.0 {
                 fps_from_stream
             } else {
@@ -85,8 +82,7 @@ impl VideofileProcessor {
                 width,
                 height,
                 ffmpeg::software::scaling::Flags::BILINEAR,
-            )
-            .unwrap(),
+            )?,
         );
 
         // Two decoded frames are enough to keep inference fed without letting
@@ -129,13 +125,13 @@ impl VideofileProcessor {
             }
         });
 
-        Self {
+        Ok(Self {
             receiver: rx,
             width,
             height,
             n_frames: frames.max(0) as u64,
             fps,
-        }
+        })
     }
 
     /// Single-shot open: read metadata and decode the first frame, then close.
@@ -143,8 +139,7 @@ impl VideofileProcessor {
     /// paying for the full streaming decoder + thread spawn that `new()` does
     /// — that gets built lazily when the user actually clicks Analyse.
     pub fn probe(file_path: &str) -> Result<VideoProbe, Box<dyn std::error::Error>> {
-        ffmpeg::init()?;
-        ffmpeg::util::log::set_level(ffmpeg::util::log::Level::Quiet);
+        super::native::init_ffmpeg()?;
 
         let mut input_ctx = ffmpeg::format::input(&Path::new(file_path))?;
 
@@ -247,10 +242,9 @@ pub fn playback_stream(
     let (tx, rx) = std::sync::mpsc::sync_channel::<PlaybackFrame>(3);
 
     std::thread::spawn(move || {
-        if ffmpeg::init().is_err() {
+        if super::native::init_ffmpeg().is_err() {
             return;
         }
-        ffmpeg::util::log::set_level(ffmpeg::util::log::Level::Quiet);
 
         let Ok(mut input_ctx) = ffmpeg::format::input(&file_path) else {
             return;
@@ -379,8 +373,7 @@ where
     P: FnMut(u64, &mut ImageBuffer<Rgb<u8>, Vec<u8>>),
     R: FnMut(u64, u64),
 {
-    ffmpeg::init()?;
-    ffmpeg::util::log::set_level(ffmpeg::util::log::Level::Quiet);
+    super::native::init_ffmpeg()?;
 
     let mut input_ctx = ffmpeg::format::input(&Path::new(input_path))?;
 

@@ -58,6 +58,8 @@ And soon more
 
 Run `boquilahub check-gpu` to test GPU acceleration without CPU fallback and print the adapter and backend.
 
+On Windows, you can open the GUI, run `--version` and use CPU models with just `boquilahub.exe` and the system runtimes. ONNX Runtime is built into the executable. Audio, video and camera feeds load FFmpeg on first use. WebGPU loads its DLL when you run a GPU model or `check-gpu`. If a DLL is missing, restore the DLLs from the matching release next to the executable and restart BoquilaHUB.
+
 ## How to compile
 
 Install Rust, then clone the repository.
