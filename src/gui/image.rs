@@ -282,7 +282,7 @@ impl Gui {
             return None;
         };
 
-        let tex_size = tex.size_vec2();
+        let tex_size = tex.resolution_vec2();
         if tex_size.x < 1.0 || tex_size.y < 1.0 {
             return None;
         }

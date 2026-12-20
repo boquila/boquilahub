@@ -693,7 +693,7 @@ fn draw_feed_preview(
             // Fill the available area while keeping aspect ratio. The cached
             // thumbnail is only 1280px wide, so without this the image
             // displays at native size in a 2K viewport — tiny.
-            let s = tex.size_vec2();
+            let s = tex.resolution_vec2();
             let scale = (avail_w / s.x.max(1.0)).min(preview_h / s.y.max(1.0));
             let disp = egui::vec2((s.x * scale).max(1.0), (s.y * scale).max(1.0));
             ui.add(

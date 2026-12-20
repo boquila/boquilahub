@@ -686,7 +686,7 @@ impl Gui {
                 ((plot_h * 0.72) as usize).clamp(200, 1600);
 
             let tex_size = [target_tex_w, target_tex_h];
-            if self.audio_state.texture.as_ref().map(|t| t.size()) != Some(tex_size) {
+            if self.audio_state.texture.as_ref().map(|t| t.resolution()) != Some(tex_size) {
                 self.audio_tex_dirty = true;
             }
 
@@ -762,7 +762,7 @@ impl Gui {
                 // Reuse the GPU allocation while the size holds — a fresh
                 // load_texture every drag frame is what made panning chug.
                 match self.audio_state.texture.as_mut() {
-                    Some(tex) if tex.size() == tex_size => tex.set(img, opts),
+                    Some(tex) if tex.resolution() == tex_size => tex.set(img, opts),
                     _ => {
                         self.audio_state.texture =
                             Some(ui.ctx().load_texture("audio_spec", img, opts))
