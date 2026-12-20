@@ -309,7 +309,7 @@ impl Gui {
             let size = [img.width() as usize, img.height() as usize];
             let color = egui::ColorImage::from_rgb(size, img.as_raw());
             match self.video_state.texture.as_mut() {
-                Some(texture) if texture.size() == size => {
+                Some(texture) if texture.resolution() == size => {
                     texture.set(color, egui::TextureOptions::LINEAR);
                 }
                 _ => {
@@ -585,7 +585,7 @@ impl Gui {
                 // alone never upscales past the cached thumbnail's native size,
                 // so a 1280×720 cache on a 2K screen would look tiny without
                 // this explicit scale calc.
-                let s = tex.size_vec2();
+                let s = tex.resolution_vec2();
                 let scale =
                     (avail.x / s.x.max(1.0)).min(preview_h / s.y.max(1.0));
                 let disp =

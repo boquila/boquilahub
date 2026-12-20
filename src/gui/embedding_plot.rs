@@ -612,7 +612,7 @@ impl Gui {
                             .find(|(index, _)| *index == shown)
                             .and_then(|(_, texture)| texture.as_ref())
                         {
-                            let size = texture.size_vec2();
+                            let size = texture.resolution_vec2();
                             let scale = (rect.width() / size.x).min(rect.height() / size.y);
                             let image_rect =
                                 egui::Rect::from_center_size(rect.center(), size * scale);
